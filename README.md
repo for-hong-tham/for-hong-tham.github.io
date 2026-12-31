@@ -1,9 +1,9 @@
-# daisies.py: loves me, loves me not
+# loves me, loves me not
 
-15 bông cúc trắng được tung lên nền giấy xanh, vẽ hoàn toàn bằng chữ cái trên `<canvas>`.
+15 bông cúc trắng được tung vào một bó hoa gói giấy xanh, thắt nơ vàng, vẽ hoàn toàn bằng chữ cái trên `<canvas>`.
 Tất cả nằm trong một file `index.html`: không thư viện, không build step.
 
-- **Click / chạm vào hoa**: bứt một cánh (hoặc bấm Tab tới khung hình rồi Enter).
+- **Click / chạm vào hoa**: camera phóng gần và bứt một cánh (hoặc bấm Tab tới khung hình rồi Enter). Click ra ngoài, bấm Esc hoặc đợi vài giây để lùi ra.
 - **toss again**: tung lại một bó hoa mới.
 
 Xem thử trên máy: mở thẳng `index.html` bằng trình duyệt.
@@ -41,6 +41,7 @@ Các thông số nằm ở đầu thẻ `<script>` trong `index.html`:
 | --- | --- |
 | `FPS` | Tốc độ khung hình, mặc định 30; đặt 60 nếu muốn mượt hơn |
 | `GAP`, `AIR` | Khoảng cách giữa hai lần tung và thời gian bay (giây) |
+| `ZOOM` | Độ phóng khi bứt cánh |
 | `AT` | Điểm đáp `x, y` và bán kính của từng bông |
-| `PAPER`, `PHRASE` | Màu giấy và dòng chữ chìm trên giấy |
+| `WORDS` | Từ dùng để vẽ từng phần: cánh, nhụy, giấy gói, lá, nơ |
 # flower

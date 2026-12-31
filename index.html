@@ -1,0 +1,891 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>loves me, loves me not</title>
+<meta name="description" content="Fifteen daisies tossed into a bouquet, drawn entirely in letters. Click one to pluck a petal.">
+<meta name="theme-color" content="#000000">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-16 -16 32 32'%3E%3Crect x='-16' y='-16' width='32' height='32' fill='%23000'/%3E%3Cg fill='%23fff'%3E%3Cellipse rx='3.4' ry='13'/%3E%3Cellipse rx='3.4' ry='13' transform='rotate(45)'/%3E%3Cellipse rx='3.4' ry='13' transform='rotate(90)'/%3E%3Cellipse rx='3.4' ry='13' transform='rotate(135)'/%3E%3C/g%3E%3Ccircle r='4.6' fill='%23ffb81f'/%3E%3C/svg%3E">
+<style>
+  :root {
+    --night: #000;
+    --strip: #0c0c0e;
+    --rule: #303239;
+    --text: #ececef;
+    --quiet: #979aa5;
+    --gold: #ffc230;
+    --mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, "Cascadia Mono", Consolas, "DejaVu Sans Mono", "Liberation Mono", monospace;
+  }
+  * { box-sizing: border-box; }
+  html { background: var(--night); -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    min-height: 100svh;
+    display: flex;
+    justify-content: center;
+    color: var(--text);
+    font: 12px/1.5 var(--mono);
+    font-variant-ligatures: none;
+  }
+
+  /* One vertical frame: picture, dedication, status strip. The width
+     is chosen so that all three fit the first screen. */
+  .frame {
+    width: min(100%, 760px, max(320px, calc((100vh - 130px) / 1.06)));
+    width: min(100%, 760px, max(320px, calc((100svh - 130px) / 1.06)));
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+  }
+
+  .paper { position: relative; width: 100%; aspect-ratio: 1 / 1.06; background: #000; overflow: hidden; }
+  canvas {
+    position: absolute; inset: 0;
+    display: block; width: 100%; height: 100%;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+  }
+  canvas.over { cursor: pointer; }
+  canvas:focus { outline: none; }
+  canvas:focus-visible { outline: 2px solid var(--gold); outline-offset: -2px; }
+
+  .clock { position: absolute; top: 14px; right: 16px; color: #8f929c; pointer-events: none; font-variant-numeric: tabular-nums; }
+  .clock i { display: inline-block; width: 6px; height: 6px; margin-right: 7px; border-radius: 50%; background: var(--gold); vertical-align: 1px; }
+
+  .status {
+    display: flex; align-items: center; flex-wrap: wrap;
+    gap: 4px 0;
+    padding: 8px 14px;
+    background: var(--strip);
+    color: var(--quiet);
+    white-space: nowrap;
+  }
+  .status > span + span { margin-left: 12px; padding-left: 12px; border-left: 1px solid var(--rule); }
+  .status b { font-weight: 400; color: var(--text); font-variant-numeric: tabular-nums; }
+  #love { min-width: 12ch; color: var(--text); }
+  #love.yes { color: var(--gold); }
+  .status button {
+    margin-left: auto;
+    padding: 4px 10px;
+    font: inherit; color: var(--text);
+    background: transparent;
+    border: 1px solid #6a6d78; border-radius: 0;
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+  .status button:hover { background: var(--text); border-color: var(--text); color: var(--night); }
+  .status button:active { background: var(--gold); border-color: var(--gold); }
+  .status button:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+
+  /* The dedication appears when the bow is tied */
+  .to {
+    margin: 0; padding: 10px 14px 20px;
+    text-align: center; font-size: 20px; line-height: 1.4; color: #fff;
+    opacity: 0; transition: opacity .3s;
+  }
+  .to.on { opacity: 1; transition: opacity 1.2s; }
+
+  @media (max-width: 600px) {
+    body { font-size: 11px; }
+    .clock { top: auto; bottom: 10px; right: 12px; }   /* clear of the wrapping */
+    .status { padding: 6px 12px 9px; }
+    /* first row: verdict and button; second row: the three counters */
+    #love { order: 1; font-size: 13px; }
+    .status button { order: 2; min-height: 40px; padding: 4px 14px; }
+    .status::after { content: ""; order: 3; flex-basis: 100%; }
+    .status > span + span { order: 4; margin-left: 9px; padding-left: 9px; }
+    .status > #love + span { margin-left: 0; padding-left: 0; border-left: 0; }
+  }
+</style>
+</head>
+<body>
+<main class="frame">
+  <div class="paper" id="paper">
+    <canvas id="stage" tabindex="0" role="button"
+      aria-label="A bouquet of fifteen white daisies in blue paper with a yellow bow, drawn in letters. Press Enter to pluck a petal."></canvas>
+    <span class="clock" aria-hidden="true"><i></i><span id="clock">t 00.00s</span></span>
+  </div>
+
+  <p class="to" id="to" lang="vi">tặng Hồng Thắm❤️</p>
+
+  <div class="status">
+    <span id="love" class="yes" aria-live="polite">loves me</span>
+    <span>daisies <b id="landed">0/15</b></span>
+    <span>petals left <b id="petals">0</b></span>
+    <span>letters <b id="letters">~0</b></span>
+    <button id="again" type="button">toss again</button>
+  </div>
+
+</main>
+
+<noscript><p style="position:fixed;inset:auto 0 0;padding:12px;text-align:center">The daisies need JavaScript to fly.</p></noscript>
+
+<script>
+(() => {
+'use strict';
+
+/* ------------------------------------------------------------------ *
+ *  Things worth tweaking
+ * ------------------------------------------------------------------ */
+const FPS    = 30;      // 30 keeps the film-like step of the original; 60 also works
+const GAP    = 0.27;    // seconds between two throws
+const AIR    = 1.15;    // seconds a daisy spends in the air
+const HAND_Y = 0.92;    // height the daisies are thrown from (0 top, 1.06 bottom)
+const ZOOM   = 2.6;     // how close the camera comes when you pluck
+const RATIO  = 1.06;    // picture height / width (keep in sync with .paper in the CSS)
+
+// The bouquet, back to front: x, y and radius of each daisy (fractions of the width).
+const AT = [
+  [.500, .200, .066], [.345, .240, .072], [.622, .232, .070],
+  [.240, .385, .078], [.445, .222, .088], [.565, .248, .086],
+  [.745, .425, .088], [.292, .308, .086], [.690, .308, .088],
+  [.382, .328, .098], [.515, .328, .106], [.310, .468, .102],
+  [.640, .372, .100], [.436, .446, .108], [.496, .585, .102],
+];
+// The big one in front goes in last but one, so it overlaps its neighbours.
+AT.splice(14, 0, [.612, .502, .132]);
+AT.splice(0, 1);
+const N = AT.length;
+
+// Every part of the picture is spelled with its own word.
+const WORDS = ['', 'lovesmelovesmenot', 'daisy', 'paper', 'leaf', 'bow'];
+const PETAL = 1, HEART = 2, WRAP = 3, LEAF = 4, BOW = 5;
+
+const SUBX = 2, SUBY = 3;                 // samples per letter cell
+const TAU = Math.PI * 2;
+const { sin, cos, exp, min, max, abs, floor, round, ceil, hypot, atan2 } = Math;
+const clamp = (v, a = 0, b = 1) => v < a ? a : v > b ? b : v;
+const lerp  = (a, b, p) => a + (b - a) * p;
+const $ = id => document.getElementById(id);
+const calm = matchMedia('(prefers-reduced-motion: reduce)');
+
+const rng = seed => () => {               // mulberry32
+  seed = seed + 0x6D2B79F5 | 0;
+  let t = Math.imul(seed ^ seed >>> 15, 1 | seed);
+  t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+  return ((t ^ t >>> 14) >>> 0) / 4294967296;
+};
+
+/* ------------------------------------------------------------------ *
+ *  State
+ * ------------------------------------------------------------------ */
+const ENTER = .7;                                   // the wrapping rises into view
+const TIE = (N - 1) * GAP + AIR + .25;              // the bow is tied
+const TOSS_END = TIE + 1.3;
+const SLIDE_TIME = .62;
+const KNOT = [.5, .782];
+
+let T = 0;                 // seconds since the first throw
+let flowers = [];
+let loose = [];            // petals in the air
+let shed = 0;              // daisies that have already dropped a petal on landing
+let leaving = -1;          // time at which the old bouquet starts to fall away
+let gustAt = Infinity;     // next breeze
+let hover = null;          // { f, k } petal under the mouse
+let focus = null;          // daisy being plucked
+let focusAt = -9;          // last time it was touched
+let dirty = true;
+let letters = 0;
+const HOME = { x: .487, y: .570, z: 1.10 };   // the whole bouquet in view
+const cam = { ...HOME, dim: 0 };
+let drop = 0, sway = 0;
+
+function makeFlower(i, rnd) {
+  const n = 11 + floor(rnd() * 4);
+  const petals = [];
+  for (let k = 0; k < n; k++) petals.push({
+    a: (k + (rnd() - .5) * .30) / n * TAU,
+    len: .92 + rnd() * .13,
+    hw: Math.PI * .66 / n * (1 + rnd() * .16),
+    cup: .02 + rnd() * .16,
+    tone: (rnd() - .5) * .16,
+    on: true,
+  });
+  const [x, y, r] = AT[i];
+  // the bunch is a dome: daisies near its rim lean outwards
+  const dx = x - .50, dy = y - .41;
+  return {
+    i, n, petals, r,
+    x: x + (rnd() - .5) * .012,
+    y: y + (rnd() - .5) * .012,
+    arc: .16 + .62 * y + rnd() * .04,       // high, but the apex stays in the picture
+    turns: (rnd() < .5 ? -1 : 1) * (rnd() < .7 ? 1 : 2),
+    tilt: min(.95, .10 + hypot(dx, dy) * 2.5),
+    axis: atan2(dx, -dy),
+    spin: rnd() * TAU,
+    whirl: (rnd() - .5) * 5,
+    plucked: 0,
+    kick: -9,
+  };
+}
+
+function toss(seed) {
+  const rnd = rng(seed);
+  flowers = AT.map((_, i) => makeFlower(i, rnd));
+  loose = [];
+  shed = calm.matches ? N : 0;
+  hover = focus = null;
+  leaving = -1;
+  T = calm.matches ? TOSS_END + 1 : -ENTER;
+  gustAt = calm.matches ? Infinity : TOSS_END + 2;
+  Object.assign(cam, HOME, { dim: 0 });
+  dirty = true;
+  setLove(true, false);
+  $('petals').textContent = petalsLeft();
+}
+
+/* ------------------------------------------------------------------ *
+ *  Motion. One throw: a parabola, a tumble, a springy landing.
+ * ------------------------------------------------------------------ */
+const landing = u => .42 * exp(-6 * u) * sin(19 * u);
+const breeze = () => {
+  const u = (T - gustAt) / 3;
+  return u > 0 && u < 1 ? sin(u * Math.PI) ** 2 : 0;
+};
+const pose = { x: 0, y: 0, h: 0, flip: 0, spin: 0, squash: 0, vx: 0, vy: 0, p: 0 };
+
+function poseFlower(f) {
+  const sx = f.i % 2 === 0 ? -1 : 1;
+  const u = T - f.i * GAP, p = clamp(u / AIR);
+  const x0 = .5 + sx * .72, o = pose;
+  o.p = p;
+  o.x = lerp(x0, f.x, p);
+  o.h = f.arc * 4 * p * (1 - p);
+  o.flip = f.tilt - f.turns * TAU * (1 - p);
+  o.spin = f.spin - f.whirl * (1 - p);
+  o.squash = o.vx = o.vy = 0;
+  if (p < 1) {
+    o.vx = f.x - x0;
+    o.vy = f.y - HAND_Y - f.arc * 4 * (1 - 2 * p);
+  } else {
+    const l = u - AIR;
+    if (l < 2) {
+      o.squash = landing(l);
+      o.h = .035 * max(0, sin(13 * (l - .09))) * exp(-5 * l) * (l > .09 ? 1 : 0);
+      o.flip += clamp(f.turns * TAU / AIR / 15, -.4, .4) * exp(-4.4 * l) * sin(15 * l);
+      o.spin += f.whirl / AIR / 11 * exp(-4.4 * l) * sin(11 * l);
+    }
+    const w = breeze();
+    if (w) o.flip += w * .11 * sin((T - gustAt) * 6 - f.x * 5 + f.i * .4);
+    const q = T - f.kick;
+    if (q < 1.2) o.flip += .16 * exp(-5 * q) * sin(17 * q);
+  }
+  o.y = lerp(HAND_Y, f.y, p) - o.h;
+  return o;
+}
+
+function moveCamera(dt) {
+  if (focus && T - focusAt > 3.2) focus = null;
+  const on = focus && leaving < 0;
+  const tz = on ? ZOOM : HOME.z, tx = on ? focus.x : HOME.x, ty = on ? focus.y + .045 : HOME.y;
+  const k = calm.matches ? 1 : 1 - exp(-dt * 5.5);
+  const far = abs(cam.z - tz) + abs(cam.x - tx) + abs(cam.y - ty) + abs(cam.dim - (on ? 1 : 0));
+  if (!far) return false;
+  const e = far < .004 ? 1 : k;
+  cam.x += (tx - cam.x) * e; cam.y += (ty - cam.y) * e;
+  cam.z += (tz - cam.z) * e; cam.dim += ((on ? 1 : 0) - cam.dim) * e;
+  if (e === 1) { cam.x = tx; cam.y = ty; cam.z = tz; cam.dim = on ? 1 : 0; }
+  return true;
+}
+
+/* ------------------------------------------------------------------ *
+ *  A tiny 3D pen: spin about the flower's axis, tilt, squash, project
+ * ------------------------------------------------------------------ */
+const X = { ox: 0, oy: 0, r: 1, cs: 1, sn: 0, a: 1, b: 0, c: 0, d: 0, e: 1, f: 0, g: 0, h: 0, i: 1, m00: 1, m01: 0, m11: 1 };
+let qx = 0, qy = 0, qz = 0;
+
+function aim(ox, oy, r, spin, flip, axis, squash, vx, vy) {
+  X.ox = ox; X.oy = oy; X.r = r;
+  X.cs = cos(spin); X.sn = sin(spin);
+  const c = cos(flip), s = sin(flip), ux = cos(axis), uy = sin(axis), k = 1 - c;
+  X.a = c + ux * ux * k; X.b = ux * uy * k;     X.c = uy * s;
+  X.d = X.b;             X.e = c + uy * uy * k; X.f = -ux * s;
+  X.g = -uy * s;         X.h = ux * s;          X.i = c;
+  // stretch along the direction of travel, squash on landing
+  const v = hypot(vx, vy);
+  let m00 = 1 + .6 * squash, m11 = 1 - squash, m01 = 0;
+  if (v > .01) {
+    const st = min(.16, v * .055), nx = vx / v, ny = vy / v;
+    m00 += st * (1.5 * nx * nx - .5); m11 += st * (1.5 * ny * ny - .5); m01 = st * 1.5 * nx * ny;
+  }
+  X.m00 = m00; X.m01 = m01; X.m11 = m11;
+}
+function rotate(x, y, z) {
+  const u = x * X.cs - y * X.sn, v = x * X.sn + y * X.cs;
+  qx = X.a * u + X.b * v + X.c * z;
+  qy = X.d * u + X.e * v + X.f * z;
+  qz = X.g * u + X.h * v + X.i * z;
+}
+function project(x, y, z) {
+  rotate(x, y, z);
+  const k = X.r / (1 - qz * .26), px = qx * k, py = qy * k;
+  qx = X.ox + X.m00 * px + X.m01 * py;
+  qy = X.oy + X.m01 * px + X.m11 * py;
+}
+
+/* ------------------------------------------------------------------ *
+ *  The scene is a plain array of samples, 2 x 3 per letter, filled by
+ *  hand: faster than reading a hidden canvas back.
+ * ------------------------------------------------------------------ */
+let cols = 0, rows = 0, cw = 0, ch = 0;
+let W = 0, HS = 0, toX = 1, toY = 1;      // samples across and down, world -> samples
+let sR, sG, sB, sA, sM;                   // premultiplied colour, coverage, material
+const vx_ = new Float32Array(256), vy_ = new Float32Array(256), hits = new Float32Array(256);
+let vn = 0, sx_ = 0, sy_ = 0;
+let gain = 1;                             // below 1 for everything the camera is not looking at
+
+function toScreen(x, y) {                 // world -> samples, through sway, fall and camera
+  const dx = x - KNOT[0], dy = y - KNOT[1];
+  x = KNOT[0] + dx - dy * sway; y = KNOT[1] + dy + dx * sway + drop;
+  sx_ = ((x - cam.x) * cam.z + .5) * toX;
+  sy_ = ((y - cam.y) * cam.z + RATIO / 2) * toY;
+}
+const vertex = (x, y) => { toScreen(x, y); vx_[vn] = sx_; vy_[vn++] = sy_; };
+
+const DIM = [92, 97, 116], LIT = [255, 255, 255];
+const ramp = { bx: 0, by: 0, dx: 0, dy: 0, shade: 0 };
+const ink = [0, 0, 0];                    // written by the shaders below
+const petalShader = (x, y) => {
+  const t = (x - ramp.bx) * ramp.dx + (y - ramp.by) * ramp.dy;
+  const d = t < .45 ? -.46 + .38 * max(0, t) / .45 : -.08 + .12 * min(1, (t - .45) / .55);
+  const v = clamp(ramp.shade + d);
+  ink[0] = DIM[0] + (LIT[0] - DIM[0]) * v; ink[1] = DIM[1] + (LIT[1] - DIM[1]) * v; ink[2] = DIM[2] + (LIT[2] - DIM[2]) * v;
+};
+
+// Fills the current outline. `shader` gets samples (raw) or world coordinates.
+function fill(mat, r, g, b, alpha, shader, raw) {
+  let lo = 1e9, hi = -1e9;
+  for (let j = 0; j < vn; j++) { lo = min(lo, vy_[j]); hi = max(hi, vy_[j]); }
+  let left = 1e9, right = -1e9;
+  for (let j = 0; j < vn; j++) { left = min(left, vx_[j]); right = max(right, vx_[j]); }
+  if (right <= 0 || left >= W) return;
+  const y0 = max(0, ceil(lo - .5)), y1 = min(HS - 1, floor(hi - .5));
+  const ix = 1 / (toX * cam.z), iy = 1 / (toY * cam.z), wx = cam.x - .5 / cam.z, wy = cam.y - RATIO / 2 / cam.z - drop;
+  for (let y = y0; y <= y1; y++) {
+    const yc = y + .5;
+    let n = 0;
+    for (let j = 0, k = vn - 1; j < vn; k = j++) {
+      const a = vy_[k], c = vy_[j];
+      if ((a <= yc) !== (c <= yc)) hits[n++] = vx_[k] + (yc - a) / (c - a) * (vx_[j] - vx_[k]);
+    }
+    for (let j = 1; j < n; j++) {         // almost always two crossings
+      const v = hits[j]; let k = j - 1;
+      while (k >= 0 && hits[k] > v) { hits[k + 1] = hits[k]; k--; }
+      hits[k + 1] = v;
+    }
+    for (let j = 0; j + 1 < n; j += 2) {
+      const xa = max(0, hits[j]), xb = min(W, hits[j + 1]);
+      if (xb <= xa) continue;
+      for (let x = floor(xa), i = y * W + x; x < xb; x++, i++) {
+        const cov = (min(x + 1, xb) - max(x, xa)) * alpha, keep = 1 - cov;
+        if (shader) {
+          raw ? shader(x + .5, yc) : shader((x + .5) * ix + wx, yc * iy + wy);
+          r = ink[0]; g = ink[1]; b = ink[2];
+        }
+        const c = cov * gain;
+        sR[i] = sR[i] * keep + r * c; sG[i] = sG[i] * keep + g * c; sB[i] = sB[i] * keep + b * c;
+        sA[i] = sA[i] * keep + cov;
+        if (cov > .4) sM[i] = mat;
+      }
+    }
+  }
+}
+
+/* ------------------------------------------------------------------ *
+ *  Daisies
+ * ------------------------------------------------------------------ */
+const LIGHT = [-.44, -.56, .70];
+const OUTLINE = [[0, .42], [.20, .72], [.46, 1], [.70, 1.04], [.87, .86], [.965, .50]], TIP = [1, 0];
+
+function drawPetal(pt, from, to, lift) {
+  const ca = cos(pt.a), sa = sin(pt.a), cup = pt.cup + lift * .30;
+  const q = cup * 1.7, inv = 1 / hypot(q, 1);
+  rotate(-q * ca * inv, -q * sa * inv, inv);
+  const back = qz < 0 ? -1 : 1;
+  const facing = max(0, (qx * LIGHT[0] + qy * LIGHT[1] + qz * LIGHT[2]) * back);
+  const shade = (.43 + .80 * facing + pt.tone + lift * .2) * (back < 0 ? .78 : 1);
+
+  trace(ca, sa, from - .02, to + .03, pt.hw, .032, cup);    // a dark rim keeps petals apart
+  fill(PETAL, 30, 33, 46, .80);
+  trace(ca, sa, from, to - .02, pt.hw, -.020, cup);
+  project(from * ca, from * sa, .03); toScreen(qx, qy);
+  const bx = sx_, by = sy_;
+  project(to * ca, to * sa, .03 + cup); toScreen(qx, qy);
+  const dx = sx_ - bx, dy = sy_ - by, len = max(.5, dx * dx + dy * dy);
+  ramp.shade = shade; ramp.bx = bx; ramp.by = by; ramp.dx = dx / len; ramp.dy = dy / len;
+  fill(PETAL, 0, 0, 0, 1, petalShader, true);
+}
+
+function trace(ca, sa, from, to, hw, grow, cup) {
+  const span = to - from, m = OUTLINE.length;
+  vn = 0;
+  for (let j = 0; j <= 2 * m; j++) {
+    const o = j === m ? TIP : OUTLINE[j < m ? j : 2 * m - j];
+    const w = j === m ? 0 : max(.006, o[1] * hw + grow) * (j < m ? 1 : -1);
+    const rad = from + span * o[0];
+    project(rad * ca - w * sa, rad * sa + w * ca, .03 + cup * o[0] * o[0]);
+    vertex(qx, qy);
+  }
+}
+
+function drawDisc(mat, rad, z, r, g, b, dx = 0, dy = 0) {
+  vn = 0;
+  for (let j = 0; j < 18; j++) {
+    const a = j / 18 * TAU;
+    project(rad * cos(a) + dx, rad * sin(a) + dy, z);
+    vertex(qx, qy);
+  }
+  fill(mat, r, g, b, 1);
+}
+
+function drawHeart() {                    // golden dome, lit from the top left
+  rotate(0, 0, 1);
+  if (qz > 0) {
+    const lx = (LIGHT[0] * X.cs + LIGHT[1] * X.sn) * .06, ly = (-LIGHT[0] * X.sn + LIGHT[1] * X.cs) * .06;
+    drawDisc(HEART, .310, .02, 150, 84, 6);
+    drawDisc(HEART, .285, .07, 226, 134, 8, lx * .4, ly * .4);
+    drawDisc(HEART, .225, .12, 246, 168, 16, lx, ly);
+    drawDisc(HEART, .120, .15, 255, 194, 44, lx * 1.5, ly * 1.5);
+  } else {
+    drawDisc(LEAF, .22, -.02, 62, 108, 46);
+    drawDisc(LEAF, .10, -.12, 112, 158, 74);
+  }
+}
+
+const soft = d => d < .55 ? 1 - .2 * d / .55 : .8 * (1 - d) / .45;   // falloff, d in 0..1
+
+function castShadow(x, y, r, strength) {  // darkens whatever is already painted below
+  toScreen(x + .008, y + .016);
+  const cx = sx_, cy = sy_, rx = r * cam.z * toX, ry = r * cam.z * toY;
+  const x0 = max(0, floor(cx - rx)), x1 = min(W - 1, ceil(cx + rx));
+  const y0 = max(0, floor(cy - ry)), y1 = min(HS - 1, ceil(cy + ry));
+  for (let v = y0; v <= y1; v++) for (let u = x0, i = v * W + x0; u <= x1; u++, i++) {
+    if (!sA[i]) continue;
+    const a = (u + .5 - cx) / rx, b = (v + .5 - cy) / ry, d = a * a + b * b;
+    if (d >= 1) continue;
+    const k = 1 - strength * soft(Math.sqrt(d));
+    sR[i] *= k; sG[i] *= k; sB[i] *= k;
+  }
+}
+
+function drawFlower(f) {
+  if (T < f.i * GAP) return;
+  const { x, y, h, flip, spin, squash, vx, vy, p } = poseFlower(f);
+  const r = f.r * (1 + h * .5);
+  gain = f === focus ? 1 : 1 - .52 * cam.dim;
+  castShadow(x, y + h, r * 1.36 * (.4 + .6 * abs(cos(flip))), (f.plucked >= f.n ? .25 : .86) / (1 + 5 * h));
+  aim(x, y + squash * f.r * .3, r, spin, flip, f.axis, squash, vx, vy);
+  const flying = p < 1 ? .5 * sin(p * Math.PI) : 0;
+  // two interleaved layers, so every other petal tucks under its neighbours
+  for (let layer = 0; layer < 2; layer++)
+    for (let k = layer; k < f.n; k += 2) {
+      const pt = f.petals[k];
+      if (!pt.on) continue;
+      const up = hover && hover.f === f && hover.k === k ? 1 : 0;
+      drawPetal(pt, .15, pt.len * (1 + up * .07), flying + up);
+    }
+  drawHeart();
+}
+
+const fallOf = (q, t) => q.y - q.up * t + .30 * t * t;
+function drawLoose(q) {                   // tumbles down like a real petal, side to side
+  const t = T - q.t0, x = q.x + q.vx * t + sin(t * 3.4 + q.seed) * .028 * min(1, t * 1.5);
+  gain = 1;
+  aim(x, fallOf(q, t), q.r, q.spin + q.whirl * t, q.turns * t * 3.1, q.axis, 0, 0, 0);
+  const half = q.pt.len * .42;
+  drawPetal(q.pt, -half, half, 0);
+}
+
+/* ------------------------------------------------------------------ *
+ *  Wrapping, leaves, bow
+ * ------------------------------------------------------------------ */
+function curve(pts, steps = 6) {          // smooth closed outline through the points
+  const out = [], n = pts.length;
+  for (let i = 0; i < n; i++) {
+    const [a, b, c, d] = [pts[(i + n - 1) % n], pts[i], pts[(i + 1) % n], pts[(i + 2) % n]];
+    for (let s = 0; s < steps; s++) {
+      const t = s / steps, t2 = t * t, t3 = t2 * t;
+      out.push([0, 1].map(j => .5 * (2 * b[j] + (c[j] - a[j]) * t + (2 * a[j] - 5 * b[j] + 4 * c[j] - d[j]) * t2 + (3 * b[j] - a[j] - 3 * c[j] + d[j]) * t3)));
+    }
+  }
+  return out;
+}
+function shape(pts, mat, color, shader, s = 1, ox = 0, oy = 0) {   // s scales about the knot
+  vn = 0;
+  for (const [x, y] of pts) vertex(KNOT[0] + (x - KNOT[0]) * s + ox, KNOT[1] + (y - KNOT[1]) * s + oy);
+  fill(mat, color[0], color[1], color[2], 1, shader);
+}
+const paint = (r, g, b, v) => { ink[0] = min(255, r * v); ink[1] = min(255, g * v); ink[2] = min(255, b * v); };
+
+const SHEET_L = curve([[.095, .215], [.130, .188], [.205, .190], [.290, .222], [.370, .330], [.330, .600], [.190, .480], [.140, .385], [.118, .305], [.120, .262]]);
+const SHEET_R = curve([[.600, .200], [.655, .172], [.705, .158], [.735, .140], [.788, .146], [.800, .190], [.796, .270], [.842, .335], [.800, .470], [.640, .560], [.540, .360]]);
+const RIM_L = SHEET_L.map(([x, y]) => [x - .007, y - .007]);
+const RIM_R = SHEET_R.map(([x, y]) => [x + .006, y - .008]);
+const BLUE = [[.108, .305], [.122, .300], [.200, .420], [.500, .480], [.790, .420], [.846, .372], [.862, .385], [.800, .500], [.690, .622], [.570, .752], [.545, .790], [.455, .790], [.425, .748], [.320, .640], [.200, .500], [.112, .385]];
+const FLAP = [[.846, .372], [.862, .385], [.800, .500], [.690, .622], [.570, .752], [.545, .790], [.470, .790], [.440, .735], [.560, .690], [.720, .545]];
+const GREENS = curve([[.23, .40], [.27, .26], [.40, .185], [.56, .185], [.70, .25], [.78, .38], [.74, .52], [.62, .62], [.50, .665], [.38, .62], [.27, .53]]);
+
+// Pleats depend only on the direction from the knot, so they come from a table.
+const pleats = f => {
+  const table = Float32Array.from({ length: 1025 }, (_, i) => f(((i / 512) - 1) * Math.PI / 2));
+  return (x, y) => {
+    const dx = x - KNOT[0], dy = max(1e-4, KNOT[1] - y), m = dx / (abs(dx) + dy);   // -1..1
+    return table[(m + 1) * 512 | 0];
+  };
+};
+const turn = f => a => { const m = a / (Math.PI / 2); return f(atan2(m, 1 - abs(m))); };
+const pleatW = pleats(turn(a => .80 + .13 * sin(a * 17 + 1) + .07 * sin(a * 39)));
+const pleatB = pleats(turn(a => .80 + .11 * sin(a * 11 + .6) + .06 * sin(a * 27)));
+const pleatF = pleats(turn(a => .92 + .10 * sin(a * 15)));
+
+const white = (x, y) => paint(214, 219, 236, pleatW(x, y) + (x > .5 ? .08 : -.06));
+const blue  = (x, y) => paint(92, 140, 192, pleatB(x, y) - .28 * clamp((y - .5) / .3) + (x < .3 ? .22 : 0));
+const flap  = (x, y) => paint(84, 128, 178, pleatF(x, y) - .22 * clamp((y - .55) / .25));
+
+function leaf(x0, y0, x1, y1, w, v = 1) {
+  const dx = x1 - x0, dy = y1 - y0, l = hypot(dx, dy), nx = -dy / l * w, ny = dx / l * w;
+  const LEAF_W = [0, .55, .92, 1, .82, .45, 0];
+  for (const side of [1, -1]) {
+    vn = 0;
+    LEAF_W.forEach((k, j) => { const t = j / 6; vertex(x0 + dx * t + nx * k * side, y0 + dy * t + ny * k * side); });
+    side * ny - side * nx * .3 < 0 ? fill(LEAF, 58 * v, 128 * v, 56 * v, 1) : fill(LEAF, 28 * v, 82 * v, 40 * v, 1);
+  }
+}
+const FOLIAGE = (() => {                  // leaves that fill the bunch and show between the daisies
+  const rnd = rng(5), out = [];
+  for (let ring = 3; ring >= 0; ring--) for (let j = 0, n = 4 + ring * 5; j < n; j++) {
+    const a = (j + rnd() * .8) / n * TAU, d = ring * .062 + .01, l = .085 + rnd() * .03;
+    const x = .505 + cos(a) * d * 1.12, y = .425 + sin(a) * d * .95, b = a + (rnd() - .5) * .9;
+    out.push([x, y, x + cos(b) * l, y + sin(b) * l, .021 + rnd() * .008, .38 + rnd() * .38]);
+  }
+  return out;
+})();
+function stem(x0, y0, x1, y1, w) {
+  const l = hypot(x1 - x0, y1 - y0), nx = -(y1 - y0) / l * w, ny = (x1 - x0) / l * w;
+  vn = 0;
+  vertex(x0 + nx, y0 + ny); vertex(x1 + nx, y1 + ny); vertex(x1 - nx, y1 - ny); vertex(x0 - nx, y0 - ny);
+  fill(LEAF, 44, 104, 46, 1);
+}
+function oval(mat, x, y, rx, ry, r, g, b) {
+  vn = 0;
+  for (let j = 0; j < 14; j++) vertex(x + rx * cos(j / 14 * TAU), y + ry * sin(j / 14 * TAU));
+  fill(mat, r, g, b, 1);
+}
+function bud(x, y, lean) {
+  oval(PETAL, x, y, .026, .030, 120, 124, 142);
+  oval(PETAL, x - .003, y - .003, .022, .026, 216, 219, 230);
+  oval(PETAL, x - .008, y - .007, .010, .016, 255, 255, 255);
+  leaf(x - lean * .004, y + .036, x + .022, y + .004, .009, 1.1);
+  leaf(x - lean * .004, y + .036, x - .022, y + .006, .009, 1.1);
+}
+
+function drawWrapping() {
+  gain = 1 - .52 * cam.dim;
+  for (const [x, w] of [[.462, .006], [.485, .007], [.512, .006], [.536, .006]]) stem(.5 + (x - .5) * .5, .74, x, .915 - abs(x - .5) * .5, w);
+  leaf(.260, .520, .128, .538, .034);
+  leaf(.240, .470, .206, .372, .022, .9);
+  leaf(.760, .520, .872, .432, .036, .9);
+  stem(.215, .520, .188, .450, .006);
+  stem(.770, .450, .855, .372, .006);
+  shape(RIM_L, WRAP, [96, 100, 116]);
+  shape(SHEET_L, WRAP, [0, 0, 0], white);
+  shape(RIM_R, WRAP, [120, 126, 146]);
+  shape(SHEET_R, WRAP, [0, 0, 0], white);
+  shape(BLUE, WRAP, [0, 0, 0], blue);
+  shape(FLAP, WRAP, [0, 0, 0], flap);
+  castShadow(.5, .43, .34, .5);
+  shape(GREENS, LEAF, [7, 15, 10]);
+  for (const l of FOLIAGE) leaf(...l);
+  bud(.188, .446, -1);
+  bud(.858, .358, 1);
+}
+
+const LOOP_L = curve([[.492, .776], [.455, .728], [.408, .706], [.374, .730], [.374, .786], [.408, .824], [.452, .816]]);
+const LOOP_R = curve([[.508, .776], [.548, .724], [.598, .700], [.624, .722], [.616, .772], [.584, .814], [.544, .812]]);
+const HOLE_L = curve([[.478, .778], [.446, .756], [.418, .756], [.424, .784], [.450, .792]]);
+const HOLE_R = curve([[.522, .778], [.554, .752], [.584, .748], [.578, .776], [.552, .790]]);
+const TAIL_L = [[.482, .790], [.512, .792], [.504, .880], [.494, 1.012], [.473, .982], [.448, 1.018], [.466, .900]];
+const TAIL_R = [[.498, .792], [.532, .790], [.556, .880], [.604, 1.000], [.574, .986], [.556, 1.008], [.526, .900]];
+const satin = (x, y) => {                 // folds gather at the knot
+  const dx = x - KNOT[0], dy = y - KNOT[1], a = atan2(dy, abs(dx)), d = hypot(dx, dy);
+  const v = .74 + .24 * sin(a * 6.5 - 2.2 + d * 9) - .22 * clamp(1 - d / .05) - 1.6 * dy;
+  paint(246, 200, 62, clamp(v, .34, 1.16));
+};
+const ribbon = (x, y) => {
+  const v = .74 + .22 * sin((x - .5) * 95 - (y - .78) * (x < .505 ? -14 : 34)) + .12 * sin(y * 46);
+  paint(240, 192, 54, clamp(v, .36, 1.12));
+};
+function drawBow() {
+  if (T < TIE) return;
+  const u = T - TIE, s = u > 2 ? 1 : 1 - exp(-6 * u) * cos(14 * u);
+  gain = 1 - .52 * cam.dim;
+  castShadow(.5, .775, .12 * s, .55);
+  shape(TAIL_R, BOW, [0, 0, 0], ribbon, s);
+  shape(TAIL_L, BOW, [0, 0, 0], ribbon, s);
+  shape(LOOP_L, BOW, [0, 0, 0], satin, s);
+  shape(LOOP_R, BOW, [0, 0, 0], satin, s);
+  shape(HOLE_L, BOW, [142, 100, 18], null, s);
+  shape(HOLE_R, BOW, [142, 100, 18], null, s);
+  oval(BOW, .5, .782, .025 * s, .026 * s, 128, 88, 12);
+  oval(BOW, .498, .780, .021 * s, .023 * s, 236, 186, 48);
+  oval(BOW, .494, .776, .007 * s, .016 * s, 255, 226, 120);
+}
+
+// While you pluck, only one daisy and the falling petals move. Everything
+// behind them is painted once, kept, and copied back.
+const kept = { ready: false, layers: [] };
+const wrapped = { key: '', layers: [] };  // the same for the bare wrapping
+
+function paintScene(cameraMoved) {
+  const e = clamp(-T / ENTER), layers = [sR, sG, sB, sA, sM];
+  drop = leaving >= 0 ? (T - leaving) ** 2 * 3.6 : e * e * e * 1.1;
+  const wind = breeze();
+  sway = wind ? wind * .022 * sin((T - gustAt) * 3.2) : 0;
+  const still = !cameraMoved && focus && T > TOSS_END && leaving < 0 && !wind
+    && !(hover && hover.f !== focus) && !flowers.some(f => f !== focus && T - f.kick < 1.3);
+  if (still && kept.ready === focus) layers.forEach((l, j) => l.set(kept.layers[j]));
+  else {
+    const key = [cam.x, cam.y, cam.z, cam.dim, drop, sway].join();
+    if (key === wrapped.key) layers.forEach((l, j) => l.set(wrapped.layers[j]));
+    else {
+      layers.forEach(l => l.fill(0));
+      drawWrapping();
+      layers.forEach((l, j) => wrapped.layers[j].set(l));
+      wrapped.key = key;
+    }
+    for (const f of flowers) if (f !== focus && hasLanded(f)) drawFlower(f);
+    drawBow();
+    kept.ready = still && focus;
+    if (still) layers.forEach((l, j) => kept.layers[j].set(l));
+  }
+  if (focus) drawFlower(focus);
+  for (const f of flowers) if (!hasLanded(f)) drawFlower(f);
+  for (const q of loose) drawLoose(q);
+}
+
+/* ------------------------------------------------------------------ *
+ *  Letters. Colours go to a tiny canvas, one pixel per letter, and are
+ *  scaled up; the type sheet is then multiplied over them.
+ * ------------------------------------------------------------------ */
+const stage = $('stage'), ctx = stage.getContext('2d', { alpha: false });
+const tones = document.createElement('canvas'), tg = tones.getContext('2d');
+const type  = document.createElement('canvas'), yg = type.getContext('2d');
+const FAMILY = getComputedStyle(document.documentElement).getPropertyValue('--mono');
+const ALPHABET = [...new Set(WORDS.join(''))];
+const stamps = document.createElement('canvas');
+let picture, shown, grit;
+
+function layout() {
+  const box = $('paper').getBoundingClientRect();
+  const dpr = clamp(window.devicePixelRatio || 1, 1, 3);
+  const w = round(box.width * dpr);
+  if (!w || (w === layout.w && dpr === layout.dpr)) return;
+  layout.w = w; layout.dpr = dpr;
+  // about 140 letters across on a desktop, about 115 on a phone
+  cw = max(5, round(w / clamp(box.width / 4.9, 112, 150)));
+  ch = max(6, round(cw * 1.2));
+  cols = ceil(w / cw); rows = ceil(w * RATIO / ch);
+  stage.width = type.width = cols * cw; stage.height = type.height = rows * ch;
+  stage.style.width = cols * cw / dpr + 'px';
+  stage.style.height = rows * ch / dpr + 'px';
+  tones.width = cols; tones.height = rows;
+  picture = tg.createImageData(cols, rows);
+  W = cols * SUBX; HS = rows * SUBY; toX = W; toY = HS / RATIO;
+  [sR, sG, sB, sA] = [0, 0, 0, 0].map(() => new Float32Array(W * HS));
+  sM = new Uint8Array(W * HS);
+  for (const k of [kept, wrapped]) k.layers = [sR, sG, sB, sA, sM].map(l => l.slice());
+  kept.ready = false; wrapped.key = '';
+  shown = new Uint8Array(cols * rows);
+  const rnd = rng(11);
+  grit = Float32Array.from({ length: cols * rows }, () => rnd() - .5);
+
+  // one stamp per letter: white on grey, ready to multiply
+  stamps.width = ALPHABET.length * cw; stamps.height = ch;
+  const g = stamps.getContext('2d');
+  g.font = `700 100px ${FAMILY}`;
+  const m = g.measureText('m'), px = cw / (m.width / 100), tall = (m.actualBoundingBoxAscent || 54) / 100 * px;
+  g.fillStyle = '#a6a6a6'; g.fillRect(0, 0, stamps.width, ch);
+  g.font = `700 ${px}px ${FAMILY}`; g.textAlign = 'center'; g.fillStyle = '#fff';
+  ALPHABET.forEach((s, i) => {
+    g.save(); g.beginPath(); g.rect(i * cw, 0, cw, ch); g.clip();
+    g.fillText(s, (i + .5) * cw, (ch + tall) / 2 + ch * .06);
+    g.restore();
+  });
+  yg.fillStyle = '#a6a6a6'; yg.fillRect(0, 0, type.width, type.height);
+  dirty = true;
+}
+
+function printLetters() {
+  const d = picture.data, S = SUBX * SUBY;
+  let count = 0;
+  for (let r = 0, i = 0; r < rows; r++) for (let c = 0; c < cols; c++, i++) {
+    let R = 0, G = 0, B = 0, A = 0;
+    for (let y = 0; y < SUBY; y++) for (let x = 0, o = (r * SUBY + y) * W + c * SUBX; x < SUBX; x++, o++) {
+      R += sR[o]; G += sG[o]; B += sB[o]; A += sA[o];
+    }
+    const o = i * 4;
+    d[o + 3] = 255;
+    if (A < S * .3) { d[o] = d[o + 1] = d[o + 2] = 0; continue; }
+    count++;
+    const at = (r * SUBY + 1) * W + c * SUBX;
+    const mat = sM[at] || sM[at + 1] || sM[at + W] || sM[at - W] || PETAL;
+    const k = (1.16 + grit[i] * (mat === HEART ? .42 : .09)) * min(1, A / S + .25) / A;
+    d[o] = R * k; d[o + 1] = G * k; d[o + 2] = B * k;
+    if (shown[i] !== mat) {               // this cell now belongs to another word
+      shown[i] = mat;
+      const word = WORDS[mat], s = ALPHABET.indexOf(word[(c + r * 2) % word.length]);
+      yg.drawImage(stamps, s * cw, 0, cw, ch, c * cw, r * ch, cw, ch);
+    }
+  }
+  letters = count;
+  tg.putImageData(picture, 0, 0);
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(tones, 0, 0, stage.width, stage.height);
+  ctx.globalCompositeOperation = 'multiply';
+  ctx.drawImage(type, 0, 0);
+}
+
+/* ------------------------------------------------------------------ *
+ *  Loves me, loves me not
+ * ------------------------------------------------------------------ */
+const hasLanded = f => T >= f.i * GAP + AIR;
+const petalsLeft = () => flowers.reduce((s, f) => s + f.n - f.plucked, 0);
+
+function setLove(yes, final) {
+  const el = $('love');
+  el.textContent = (yes ? 'loves me' : 'loves me not') + (final ? '!' : '');
+  el.classList.toggle('yes', yes);
+}
+
+function petalAt(x, y) {
+  if (leaving >= 0) return null;
+  let fallback = null;
+  const order = flowers.filter(f => f !== focus && hasLanded(f)).reverse();
+  if (focus) order.unshift(focus);
+  for (const f of order) {
+    // undo the lean of the flower, then compare angles
+    aim(0, 0, 1, 0, f.tilt, f.axis, 0, 0, 0);
+    const dx = (x - f.x) / f.r, dy = (y - f.y) / f.r, det = X.a * X.e - X.b * X.d;
+    const u = (X.e * dx - X.b * dy) / det, v = (X.a * dy - X.d * dx) / det, d = hypot(u, v);
+    if (d > 1.06) continue;
+    let k = -1, near = 9;
+    f.petals.forEach((pt, j) => {
+      if (!pt.on) return;
+      let a = abs(atan2(v, u) - f.spin - pt.a) % TAU;
+      a = min(a, TAU - a);
+      if (a < near) { near = a; k = j; }
+    });
+    if (k < 0) { if (d < .3) return null; continue; }
+    if (d < .3 || near < .30) return { f, k };
+    fallback = fallback || { f, k };      // a gap: maybe a daisy underneath was meant
+  }
+  return fallback;
+}
+
+function freePetal(f, pt, a) {            // let go of a petal at angle a of daisy f
+  loose.push({
+    x: f.x + cos(a) * f.r * .55, y: f.y + sin(a) * f.r * .55, r: f.r,
+    vx: cos(a) * .05 + (Math.random() - .5) * .06, up: .07 + Math.random() * .06,
+    pt: { a: 0, len: pt.len, hw: pt.hw * 1.05, cup: .16, tone: pt.tone },
+    t0: T, spin: a, whirl: (Math.random() - .5) * 2.4,
+    turns: Math.random() < .5 ? -1 : 1, axis: Math.random() * TAU, seed: 0,
+  });
+}
+
+function pluck({ f, k }) {
+  const pt = f.petals[k];
+  pt.on = false;
+  f.plucked++;
+  focus = f; focusAt = T;
+  hover = null;
+  if (!calm.matches) { f.kick = T; freePetal(f, pt, pt.a + f.spin); }
+  dirty = true;
+  setLove(f.plucked % 2 === 1, f.plucked === f.n);
+  $('petals').textContent = petalsLeft();
+}
+
+const toWorld = e => {
+  const b = stage.getBoundingClientRect();
+  return [((e.clientX - b.left) / b.width - .5) / cam.z + cam.x, ((e.clientY - b.top) / b.height - .5) * RATIO / cam.z + cam.y];
+};
+stage.addEventListener('click', e => {
+  const hit = petalAt(...toWorld(e));
+  if (hit) pluck(hit); else focus = null;
+});
+stage.addEventListener('pointermove', e => {
+  if (e.pointerType !== 'mouse') return;
+  const hit = petalAt(...toWorld(e));
+  if ((hit && hit.f) !== (hover && hover.f) || (hit && hit.k) !== (hover && hover.k)) { hover = hit; dirty = true; }
+  if (hit && hit.f === focus) focusAt = T;                 // stay close while the mouse is on it
+  stage.classList.toggle('over', !!hit);
+});
+stage.addEventListener('pointerleave', () => { if (hover) { hover = null; dirty = true; } });
+stage.addEventListener('keydown', e => {
+  if (e.key === 'Escape') { focus = null; return; }
+  if (e.key !== 'Enter' && e.key !== ' ') return;
+  e.preventDefault();
+  // stay with one daisy until it is bare, as the game goes; start with the front ones
+  const ready = flowers.filter(f => hasLanded(f) && f.plucked < f.n).reverse();
+  const f = ready.find(f => f === focus) || ready.find(f => f.plucked) || ready[0];
+  if (f && leaving < 0) pluck({ f, k: f.petals.findIndex(p => p.on) });
+});
+$('again').addEventListener('click', () => {
+  if (leaving >= 0) return;
+  if (calm.matches) return toss(Math.random() * 1e9 | 0);
+  leaving = T;
+  hover = focus = null;
+});
+
+/* ------------------------------------------------------------------ *
+ *  Loop
+ * ------------------------------------------------------------------ */
+let wasCalm = calm.matches, last = 0, tick = 0;
+
+function moving() {
+  return dirty || T < TOSS_END || leaving >= 0 || loose.length > 0
+    || (T > gustAt && T < gustAt + 3.2) || flowers.some(f => T - f.kick < 1.3);
+}
+
+function frame(now) {
+  requestAnimationFrame(frame);
+  const dt = now - last;
+  if (dt < 1000 / FPS - 3) return;
+  last = now;
+  tick++;
+  const step = min(dt, 100) / 1000;       // a hidden tab does not skip the show
+  T += step;
+  if (wasCalm !== calm.matches) { wasCalm = calm.matches; toss(1); }
+  if (leaving >= 0 && T - leaving > SLIDE_TIME) toss(Math.random() * 1e9 | 0);
+  if (T > gustAt + 3.4) gustAt = T + 4 + Math.random() * 4;
+  while (shed < N && T > shed * GAP + AIR) {               // every third landing shakes a petal off
+    const f = flowers[shed++];
+    if (shed % 3 === 0) freePetal(f, f.petals[0], Math.random() * TAU);
+  }
+  loose = loose.filter(q => fallOf(q, T - q.t0) < RATIO + .2);
+
+  const cameraMoved = moveCamera(step);
+  if (cameraMoved || moving()) {
+    dirty = false;
+    paintScene(cameraMoved);
+    printLetters();
+  }
+  $('clock').textContent = `t ${max(0, T).toFixed(2).padStart(5, '0')}s`;
+  if (tick % 3 === 0) {
+    $('to').classList.toggle('on', T >= TIE && leaving < 0);
+    $('landed').textContent = `${flowers.filter(hasLanded).length}/${N}`;
+    $('letters').textContent = '~' + letters.toLocaleString('en-US');
+  }
+}
+
+layout();
+toss(20);
+new ResizeObserver(layout).observe($('paper'));
+addEventListener('resize', layout);       // zoom changes the pixel ratio, not the box
+requestAnimationFrame(t => { last = t; frame(t); });
+})();
+</script>
+</body>
+</html>
